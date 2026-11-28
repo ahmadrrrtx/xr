@@ -24,7 +24,8 @@ describe('NEW-23 · SIGTERM is converted to clean desktop shutdown', () => {
     expect(shell.slice(eventLoop)).toContain('crash::clear_flag(&home)');
     expect(shell.slice(eventLoop)).toContain('engine::stop_sidecar');
     expect(unix).toContain('SIGTERM_REQUESTED.store(true, Ordering::SeqCst)');
-    expect(unix).toContain('libc::signal(libc::SIGTERM, record_sigterm as libc::sighandler_t)');
+    expect(unix).toContain('libc::signal(libc::SIGTERM, record_sigterm as *const () as libc::sighandler_t)');
+    expect(shell.slice(monitor - 'drop('.length, eventLoop)).toContain('drop(unix::spawn_sigterm_monitor');
     expect(unix).toContain('sigterm_request_is_dispatched_once_to_the_clean_exit_path');
   });
 

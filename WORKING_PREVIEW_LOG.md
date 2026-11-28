@@ -236,4 +236,14 @@ git diff --check -> exit 0
 
 The Rust regression test and cross-platform compile are delegated to required CI; no local `cargo`/Tauri build was run. The first CI run on `7e277af` failed at Linux `cargo check` with the user's provided compiler errors: `cannot find value app in this scope` at `app.handle().clone()` and `app.run(...)`. Root cause: the refactored builder chain called `.build(...).expect(...)` without binding its returned `App`.
 
-Correction: bind the built application as `let app = builder...build(...).expect(...)` before installing the SIGTERM monitor and calling `app.run`. Extended the NEW-23 integration regression to assert this binding appears before handler installation, so the old unbound form fails the test. Reverified locally with pinned Bun 1.4.2: desktop directory 718 pass / 0 fail / 11,586 assertions, root+desktop typecheck exit 0, desktop sink lint 510 files / 0 violations, and `git diff --check` exit 0. The Rust/Tauri build remains CI-only. The first CI-fix attempt is logged; the corrected commit's required CI must be green before proceeding.
+Correction: bind the built application as `let app = builder...build(...).expect(...)` before installing the SIGTERM monitor and calling `app.run`. Extended the NEW-23 integration regression to assert this binding appears before handler installation, so the old unbound form fails the test. Reverified locally with pinned Bun 1.4.2: desktop directory 718 pass / 0 fail / 11,586 assertions, root+desktop typecheck exit 0, desktop sink lint 510 files / 0 violations, and `git diff --check` exit 0. The Rust/Tauri build remains CI-only.
+
+CI on correction commit `0aa4359` passed `cargo check` but failed `cargo clippy -- -D warnings` (exit 101). The available check annotation names the Clippy step but the signed raw log remains inaccessible from this sandbox, so the precise lint message is not yet confirmed. Follow-up removes two likely warning sources in the new code: it explicitly detaches the signal monitor `JoinHandle` and uses the function-pointer-to-pointer-to-integer cast form recommended for POSIX signal handlers. The Bun integration regression pins both choices. Local verification after this adjustment:
+
+```text
+bun test test/desktop -> 718 pass / 0 fail / 11,587 assertions
+bun run typecheck -> exit 0 (root + desktop)
+git diff --check -> exit 0
+```
+
+No local Rust/Tauri build was run. This correction will be the third and final permitted NEW-23 CI-fix attempt; if its required checks fail, stop and report the exact result rather than making a fourth change.

@@ -452,10 +452,10 @@ pub fn run() {
         eprintln!("could not install SIGTERM handler; shutdown may be recorded as interrupted: {error}");
     } else {
         let shutdown = app.handle().clone();
-        unix::spawn_sigterm_monitor(move || {
+        drop(unix::spawn_sigterm_monitor(move || {
             crash::log_shell(&crash::xr_home(), "signal: SIGTERM received; requesting clean exit");
             shutdown.exit(0);
-        });
+        }));
     }
 
     app.run(move |app, event| {

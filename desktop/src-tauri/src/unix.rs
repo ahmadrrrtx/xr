@@ -53,7 +53,7 @@ pub fn install_sigterm_handler() -> std::io::Result<()> {
     // SAFETY: the handler has the POSIX SIGTERM ABI and performs only one
     // lock-free atomic store. The libc alias keeps the function-pointer cast
     // portable across supported Unix targets.
-    let previous = unsafe { libc::signal(libc::SIGTERM, record_sigterm as libc::sighandler_t) };
+    let previous = unsafe { libc::signal(libc::SIGTERM, record_sigterm as *const () as libc::sighandler_t) };
     if previous == libc::SIG_ERR {
         return Err(std::io::Error::last_os_error());
     }
