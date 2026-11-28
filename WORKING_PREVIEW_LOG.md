@@ -246,4 +246,18 @@ bun run typecheck -> exit 0 (root + desktop)
 git diff --check -> exit 0
 ```
 
-No local Rust/Tauri build was run. This correction will be the third and final permitted NEW-23 CI-fix attempt; if its required checks fail, stop and report the exact result rather than making a fourth change.
+No local Rust/Tauri build was run. This was the third and final permitted NEW-23 CI-fix attempt.
+
+CI on final NEW-23 commit `21b7798` (`21b7798` is the PR head) completed. Every non-skipped PR check passed, including:
+
+- Quality Gate: https://github.com/ahmadrrrtx/xr/actions/runs/46164408967/job/141039696009
+- Cross-Platform gate: https://github.com/ahmadrrrtx/xr/actions/runs/46164409010/job/141042114435
+- Supply Chain gate: https://github.com/ahmadrrrtx/xr/actions/runs/46164409262/job/141039283871
+- npm Pack Smoke gate: https://github.com/ahmadrrrtx/xr/actions/runs/46164409035/job/141039514764
+- Clean-Machine Journey gate: https://github.com/ahmadrrrtx/xr/actions/runs/46164408990/job/141039571757
+- Desktop gate (bundles + latest.json + journey): https://github.com/ahmadrrrtx/xr/actions/runs/46164408953/job/141046550371
+- Linux `cargo check + clippy`: https://github.com/ahmadrrrtx/xr/actions/runs/46164408953/job/141038704022
+- Windows Rust tests: https://github.com/ahmadrrrtx/xr/actions/runs/46164408953/job/141038704028
+- Full Linux, Windows, and macOS parity suites passed; all five Linux, Windows x64/ARM64, and macOS x64/ARM64 Tauri bundle jobs passed. `gh pr checks 231 --repo ahmadrrrtx/xr` showed no pending or failing checks at completion.
+
+The public `Real channel installs of the public version` check is still **skipping**, not passing: https://github.com/ahmadrrrtx/xr/actions/runs/46164408958/job/141038649502. Thus NEW-23 CI is green for all executed checks, but public real-channel install evidence remains outstanding and Phase 4 acceptance is not established. The desktop workflow also reports signing/updater provisioning gaps: Apple Developer ID and Windows signing certificates are absent, and no updater public key is configured; the produced macOS build is ad-hoc sealed but not notarized, Windows is unsigned, and updater publication is skipped. These are workflow annotations, not failed checks, and must be addressed or explicitly owner-gated before claiming corresponding release capabilities.
