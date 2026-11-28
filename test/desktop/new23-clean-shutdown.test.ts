@@ -10,10 +10,13 @@ describe('NEW-23 · SIGTERM is converted to clean desktop shutdown', () => {
   test('the Unix handler is installed and its monitor requests Tauri exit before the event loop runs', () => {
     const shell = read('desktop/src-tauri/src/lib.rs');
     const unix = read('desktop/src-tauri/src/unix.rs');
+    const appBuild = shell.indexOf('let app = builder');
     const install = shell.indexOf('unix::install_sigterm_handler()');
     const monitor = shell.indexOf('unix::spawn_sigterm_monitor');
     const eventLoop = shell.indexOf('app.run(move |app, event|');
 
+    expect(appBuild).toBeGreaterThan(-1);
+    expect(appBuild).toBeLessThan(install);
     expect(install).toBeGreaterThan(-1);
     expect(monitor).toBeGreaterThan(install);
     expect(eventLoop).toBeGreaterThan(monitor);

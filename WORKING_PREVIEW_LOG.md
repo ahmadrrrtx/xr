@@ -234,4 +234,6 @@ bun install --frozen-lockfile -> exit 0
 git diff --check -> exit 0
 ```
 
-The Rust regression test and cross-platform compile are delegated to required CI; no local `cargo`/Tauri build was run. Commit/push and CI results for NEW-23 will be recorded before the next mission item.
+The Rust regression test and cross-platform compile are delegated to required CI; no local `cargo`/Tauri build was run. The first CI run on `7e277af` failed at Linux `cargo check` with the user's provided compiler errors: `cannot find value app in this scope` at `app.handle().clone()` and `app.run(...)`. Root cause: the refactored builder chain called `.build(...).expect(...)` without binding its returned `App`.
+
+Correction: bind the built application as `let app = builder...build(...).expect(...)` before installing the SIGTERM monitor and calling `app.run`. Extended the NEW-23 integration regression to assert this binding appears before handler installation, so the old unbound form fails the test. Reverified locally with pinned Bun 1.4.2: desktop directory 718 pass / 0 fail / 11,586 assertions, root+desktop typecheck exit 0, desktop sink lint 510 files / 0 violations, and `git diff --check` exit 0. The Rust/Tauri build remains CI-only. The first CI-fix attempt is logged; the corrected commit's required CI must be green before proceeding.
