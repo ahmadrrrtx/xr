@@ -261,3 +261,25 @@ CI on final NEW-23 commit `21b7798` (`21b7798` is the PR head) completed. Every 
 - Full Linux, Windows, and macOS parity suites passed; all five Linux, Windows x64/ARM64, and macOS x64/ARM64 Tauri bundle jobs passed. `gh pr checks 231 --repo ahmadrrrtx/xr` showed no pending or failing checks at completion.
 
 The public `Real channel installs of the public version` check is still **skipping**, not passing: https://github.com/ahmadrrrtx/xr/actions/runs/46164408958/job/141038649502. Thus NEW-23 CI is green for all executed checks, but public real-channel install evidence remains outstanding and Phase 4 acceptance is not established. The desktop workflow also reports signing/updater provisioning gaps: Apple Developer ID and Windows signing certificates are absent, and no updater public key is configured; the produced macOS build is ad-hoc sealed but not notarized, Windows is unsigned, and updater publication is skipped. These are workflow annotations, not failed checks, and must be addressed or explicitly owner-gated before claiming corresponding release capabilities.
+
+### Phase 2 — NEW-3 npm-mode status failure follow-up
+
+The latest PR #231 Clean-Machine Journey run on code SHA `21b7798` passed the Windows x64 npm journey (`CLI journey — npm on windows-latest`) alongside all other CLI journeys: https://github.com/ahmadrrrtx/xr/actions/runs/46164408990/job/141038649343. The older failure was one `xr status --json` exit 1 immediately after `xr update --yes`; the failed required health check was never captured in its original annotation. The diagnostic enhancement now reports `summary.requiredFailures` and failed-check IDs/details if the status failure recurs; this is diagnostic instrumentation, not a behavior fix. No root cause has been established, and the defect remains **open / not reproduced**, not marked fixed.
+
+Fresh local verification with pinned Bun 1.4.2 (`@oven/bun-linux-x64@1.4.2` installed under `/tmp/xr-bun-1.4.2`):
+
+```text
+bun test test/journey/journey.test.ts -> 13 pass / 0 fail / 60 assertions
+```
+
+This validates the diagnostic regression test; Linux local testing does not reproduce the historical Windows-only failure. No product behavior change or CI-fix attempt was made for NEW-3.
+
+### Phase 4 prerequisite — public real-channel install dispatch (OWNER-BLOCKED)
+
+The PR-triggered Channel Install workflow runs its structural/Tier 1 checks but intentionally skips `Real channel installs of the public version` on pull requests. I attempted the documented manual dispatch:
+
+```text
+gh workflow run channel-install.yml --repo ahmadrrrtx/xr --ref arena/dc530879-xr
+```
+
+GitHub returned `HTTP 403: Resource not accessible by integration` for the workflow dispatch endpoint. `gh auth status` confirms the configured GitHub identity, but this integration cannot dispatch the workflow. **OWNER-BLOCKED:** an owner with Actions workflow-dispatch permission must run that command (or dispatch Channel Install Tests from Actions with ref `arena/dc530879-xr`) and provide the run URL/result. This evidence is still required; no public real-channel install is claimed.
