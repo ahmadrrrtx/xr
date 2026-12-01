@@ -304,3 +304,13 @@ GitHub releases -> Latest is v1.1.0; v1.2.0-preview.6 is marked Pre-release
 ```
 
 `gh release view v1.2.0-preview.6` confirms that the preview release has CLI binaries, SHA256SUMS, source archive, npm tarball, and desktop packages. However, current public defaults still point to v1.0.0 (and GitHub Latest is a v1.1.0 release with no CLI assets, as the Phase 0 record established). Therefore the mission's “working Preview 6 build as default install” acceptance criterion is **not yet met**. Do not move `channels.publicVersion`, npm `latest`, or GitHub Latest in isolation: the claimed channels must be promoted and verified coherently, and the PR’s manual real-channel-install check is owner-blocked by the dispatch 403 above. No distribution setting was changed in this checkpoint.
+
+### Isolated default installer probe (2026-11-28)
+
+Ran the repository's `install.sh` in isolated `HOME=/tmp/xr-phase2-default-install` with `XR_HOME` and `XR_INSTALL_DIR` also confined under that directory:
+
+```text
+HOME=/tmp/xr-phase2-default-install XR_HOME=.../.xr XR_INSTALL_DIR=.../.xr-agent bash install.sh --yes --mode=minimal
+```
+
+The script selected v1.0.0 (as stamped) and stopped before installation with `Release checksums unavailable — refusing an unverified install. Nothing was installed.` This sandbox has a host allowlist that excludes `release-assets.githubusercontent.com`: `curl -L` to the GitHub release asset receives HTTP 302, then fails TLS to that redirected host (`SSL_ERROR_SYSCALL`). GitHub's release metadata lists `SHA256SUMS` on v1.0.0 and Preview 6, so this local failure is **environment-blocked**, not proof that the public assets are absent. It does confirm the default script resolves to v1.0.0. Clean public installation from release assets must be verified in an allowed CI/owner-run environment; no install success is claimed.
