@@ -283,3 +283,24 @@ gh workflow run channel-install.yml --repo ahmadrrrtx/xr --ref arena/dc530879-xr
 ```
 
 GitHub returned `HTTP 403: Resource not accessible by integration` for the workflow dispatch endpoint. `gh auth status` confirms the configured GitHub identity, but this integration cannot dispatch the workflow. **OWNER-BLOCKED:** an owner with Actions workflow-dispatch permission must run that command (or dispatch Channel Install Tests from Actions with ref `arena/dc530879-xr`) and provide the run URL/result. This evidence is still required; no public real-channel install is claimed.
+
+### Distribution checkpoint — Preview 6 default install remains unfixed
+
+Fresh pinned-Bun 1.4.2 local gates against current PR source:
+
+```text
+bun install --frozen-lockfile -> exit 0
+bun run release:check -> pass; development identity 1.2.0-preview.6, install.sh/install.ps1 target public 1.0.0
+bun run claim-lint -> pass; no unsupported public claims
+bun run channel:check -> pass; 5 stable channel configs target public v1.0.0
+```
+
+Live distribution queries on 2026-11-28:
+
+```text
+npm view @rrrtx/xr dist-tags --json -> latest=1.0.0, beta=1.2.0-preview.6
+npm view @rrrtx/xr@beta version -> 1.2.0-preview.6
+GitHub releases -> Latest is v1.1.0; v1.2.0-preview.6 is marked Pre-release
+```
+
+`gh release view v1.2.0-preview.6` confirms that the preview release has CLI binaries, SHA256SUMS, source archive, npm tarball, and desktop packages. However, current public defaults still point to v1.0.0 (and GitHub Latest is a v1.1.0 release with no CLI assets, as the Phase 0 record established). Therefore the mission's “working Preview 6 build as default install” acceptance criterion is **not yet met**. Do not move `channels.publicVersion`, npm `latest`, or GitHub Latest in isolation: the claimed channels must be promoted and verified coherently, and the PR’s manual real-channel-install check is owner-blocked by the dispatch 403 above. No distribution setting was changed in this checkpoint.
