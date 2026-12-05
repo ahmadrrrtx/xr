@@ -269,6 +269,8 @@
     "markdown-it": "^14.3.3"
   },
   "overrides": {
-    "picomatch": "$picomatch"
+    "picomatch": "$picomatch",
+    "glob": "14.0.7",
+    "minimatch": "11.0.10"
   }
 }
