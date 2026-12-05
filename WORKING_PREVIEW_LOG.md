@@ -554,3 +554,65 @@ real, reproducible defect and is fixed in `f900b043`:
 `test/perf/render-perf.test.ts` drew a random port from 40000..49999 and hit
 `Failed to start server. Is port 49787 in use?`; it now binds `port: 0` and uses
 `serve`'s reported `boundPort`, like ten other tests in the repo already do.
+
+## T6 — the two runtime gaps (T5 was green first)
+
+### (a) bin/xr launcher fallback
+
+The Phase 0 signal — `/usr/bin/env: 'bun': No such file or directory` — does not
+reproduce on this tree. `bin/xr` (the file npm links) already resolves
+`node_modules/@oven/bun-<platform>-<arch>/bin` through `bin/bun-runtime.js`
+before consulting PATH, and that was confirmed with a real clean install rather
+than a fixture:
+
+```sh
+npm pack /home/user/xr                     # rrrtx-xr-1.2.0-preview.6.tgz
+npm install ./rrrtx-xr-*.tgz               # PATH deliberately has NO bun
+./node_modules/.bin/xr --version  ->  v1.2.0-preview.6 (Preview 6)
+```
+
+So the reported failure belongs to the **published** package (npm `latest` is
+still 1.0.0) and is closed by republishing, which is owner-gated.
+
+The exception was `bin/xr.cjs`, documented for direct invocation in
+`docs/perf/OPERATOR.md` and still PATH-only. On that same clean install it did
+reproduce the failure:
+
+```
+./node_modules/@rrrtx/xr/bin/xr.cjs --version
+-> /usr/bin/env: 'bun': No such file or directory
+```
+
+It now imports the same resolver as `bin/xr` instead of reimplementing it, so
+the two cannot drift apart again. Re-verified on the same install with no bun on
+PATH: exit 0, prints the release identity.
+
+Regression: `test/cli/legacy-launcher-runtime.test.ts` (4 tests, driven through
+Node in a fixture install with an empty PATH) — **0 pass / 4 fail** on the old
+launcher, **4 pass / 0 fail** on this one. `test/cli` is 267 pass / 0 fail.
+
+### (b) Voice Phase-4 failure injection
+
+Test-only; no defect surfaced, so no `src/` change. `test/voice/download-resilience`
+already pinned the downloader internals, but nothing asserted what B1/B2/B19
+promise to a user — that a failed model download leaves the daemon alive and the
+status honest. `test/voice/download-failure-injection.test.ts` adds that layer
+against a local `Bun.serve` fixture and an injected fetch:
+
+| injected fault | asserted |
+|---|---|
+| HTTP 404 | `error` with the real cause, never `done`, percent < 100 |
+| stalled connection | watchdog ends the attempt; does not hang to the deadline |
+| sha256 mismatch | 100% transferred but status `error`, never `done` |
+| honest payload | `done` at 100% — proves the fixture is not vacuous |
+| `POST /api/voice/session {start}` | typed 409 `stt-model-missing` + first-run plan, never 500 |
+| `GET /api/voice/status` | still answers, `loaded: false`, pending bytes listed |
+| after the failure | the route table behaves identically — not wedged |
+
+7 tests, 0 fail. `test/voice` + `test/voice.test.ts` + `test/cli` = 387 pass /
+0 fail, typecheck clean.
+
+An earlier draft of this suite used the wrong seam (`VoiceDownloads.start`, which
+is the *bundle* downloader, not `VoiceDownloader.download(entry, onProgress,
+fetchFn)`); it failed 4/6 and was rewritten against the real API rather than
+adjusted until green.
