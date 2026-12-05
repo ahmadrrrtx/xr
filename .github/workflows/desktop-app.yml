@@ -273,18 +273,26 @@ jobs:
         # Names the resolved binary and its architecture before anything depends
         # on it, so a future runner-image change to the install location is
         # visible in the log instead of surfacing as a bare "unable to locate
-        # executable file" from an unrelated step.
+        # executable file" from an unrelated step. bash, not pwsh:
+        # windows-arm64.yml's proven runtime check is bash, `command -v` asks the
+        # same question, and the failure branch can dump the install dir and the
+        # bun-bearing PATH entries instead of only a message.
         if: matrix.runsOn == 'windows-11-arm'
-        shell: pwsh
+        shell: bash
         run: |
-          $cmd = Get-Command bun -ErrorAction SilentlyContinue
-          if (-not $cmd) {
-            Write-Error "bun is not resolvable on PATH; native arm64 install did not take effect"
+          set -eu
+          if ! command -v bun >/dev/null 2>&1; then
+            echo "::error::bun is not resolvable on PATH; native arm64 install did not take effect"
+            echo "install dir contents:"
+            ls -la "$RUNNER_TEMP/bun" || true
+            echo "PATH entries containing bun:"
+            tr ':' '\n' <<< "$PATH" | grep -i bun || true
             exit 1
-          }
-          Write-Host "bun resolves to: $($cmd.Source)"
-          & $cmd.Source --version
-          & $cmd.Source -e 'console.log(`runtime ${process.platform}/${process.arch}`); if (process.arch -ne "arm64") { console.error("expected native arm64 runtime"); process.exit(1) }'
+          fi
+          echo "bun resolves to: $(command -v bun)"
+          bun --version
+          # shellcheck disable=SC2016 # single-quoted JavaScript program, not shell
+          bun -e 'if (process.platform !== "win32" || process.arch !== "arm64") { console.error(`expected win32/arm64, got ${process.platform}/${process.arch}`); process.exit(1); }; console.log("win32/arm64 native")'
       - name: Install Linux system dependencies (WebKit2GTK 4.1 + tray)
         if: matrix.runsOn == 'ubuntu-22.04'
         run: |
@@ -693,16 +701,21 @@ jobs:
           echo "$RUNNER_TEMP/bun/bun-windows-aarch64" >> "$GITHUB_PATH"
       - name: Diagnose Bun resolution (windows-11-arm)
         if: matrix.runsOn == 'windows-11-arm'
-        shell: pwsh
+        shell: bash
         run: |
-          $cmd = Get-Command bun -ErrorAction SilentlyContinue
-          if (-not $cmd) {
-            Write-Error "bun is not resolvable on PATH; native arm64 install did not take effect"
+          set -eu
+          if ! command -v bun >/dev/null 2>&1; then
+            echo "::error::bun is not resolvable on PATH; native arm64 install did not take effect"
+            echo "install dir contents:"
+            ls -la "$RUNNER_TEMP/bun" || true
+            echo "PATH entries containing bun:"
+            tr ':' '\n' <<< "$PATH" | grep -i bun || true
             exit 1
-          }
-          Write-Host "bun resolves to: $($cmd.Source)"
-          & $cmd.Source --version
-          & $cmd.Source -e 'console.log(`runtime ${process.platform}/${process.arch}`); if (process.arch -ne "arm64") { console.error("expected native arm64 runtime"); process.exit(1) }'
+          fi
+          echo "bun resolves to: $(command -v bun)"
+          bun --version
+          # shellcheck disable=SC2016 # single-quoted JavaScript program, not shell
+          bun -e 'if (process.platform !== "win32" || process.arch !== "arm64") { console.error(`expected win32/arm64, got ${process.platform}/${process.arch}`); process.exit(1); }; console.log("win32/arm64 native")'
       - name: Download the bundle built by the bundle job
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

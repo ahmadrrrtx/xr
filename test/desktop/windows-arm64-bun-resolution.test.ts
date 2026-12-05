@@ -14,7 +14,7 @@
  * Fix, matching the pre-existing proven pattern in journey.yml and
  * windows-arm64.yml: skip setup-bun on windows-11-arm, install the native
  * `bun-windows-aarch64` release checksum-verified from `.bun-version`, then prove
- * resolution with a `Get-Command bun` diagnostic *before* any step depends on it.
+ * resolution from PATH (`command -v bun`) *before* any step depends on it.
  *
  * These assertions fail on the pre-fix workflow, where every setup-bun use was
  * unconditional and windows-11-arm had no native install and no diagnostic. They
@@ -103,16 +103,23 @@ describe("windows-arm64 legs resolve Bun from PATH, not a profile path", () => {
       expect(install.text).not.toMatch(/bun-v\d+\.\d+\.\d+/);
     });
 
-    test(`${job}: proves resolution with a Get-Command diagnostic before use`, () => {
+    test(`${job}: proves resolution from PATH before anything uses it`, () => {
       const all = steps(job);
       const diag = step(job, "Diagnose Bun resolution (windows-11-arm)");
       expect(diag.text).toContain("if: matrix.runsOn == 'windows-11-arm'");
       expect(diag.header).toContain("Diagnose Bun resolution");
-      expect(diag.text).toContain("Get-Command bun");
-      expect(diag.text).toContain('Write-Error "bun is not resolvable on PATH');
+      // bash, matching windows-arm64.yml's proven runtime check.
+      expect(diag.text).toContain("shell: bash");
+      expect(diag.text).toContain("command -v bun");
+      // Fails closed, and says what is actually on disk when it does.
+      expect(diag.text).toContain(
+        'echo "::error::bun is not resolvable on PATH',
+      );
+      expect(diag.text).toContain('ls -la "$RUNNER_TEMP/bun"');
       // An emulated x64 bun passes a bare `--version`; the diagnostic must also
-      // assert the runtime is genuinely arm64.
-      expect(diag.text).toContain('process.arch -ne "arm64"');
+      // assert the runtime is genuinely win32/arm64.
+      expect(diag.text).toContain('process.arch !== "arm64"');
+      expect(diag.text).toContain("win32/arm64 native");
 
       // It must run before the first step that installs or builds with bun.
       const diagIndex = all.findIndex(s => s.text === diag.text);
