@@ -662,3 +662,52 @@ voice (125). `bun run typecheck` clean.
 Sandbox-only limits, each CI-verified instead: osv-scanner and actionlint
 binaries unreachable; `unshare`/`bwrap` absent (isolation stage BLOCKED, not
 failing); website `next build` cannot reach Google Fonts.
+
+## Merge (owner-directed, 2026-12-05)
+
+The owner lifted the hold and asked for the merge. Both pull requests are closed
+as merged:
+
+```text
+PR #232  MERGED  2026-12-05T10:16:48Z  merge commit c0f9376c
+PR #231  MERGED  2026-12-05T10:16:50Z  (GitHub marked it merged automatically:
+                                       its head 19643941 became an ancestor of
+                                       main through #232's merge, so no separate
+                                       merge was needed or performed)
+```
+
+`main` is now `c0f9376c` (merge of #232 from `arena/fecf3ac7-xr`). Merge commit,
+not squash — the repo's convention (PR #229 merged the same way) — so PR #231's
+eleven commits and their authorship remain in `main`'s history.
+
+Note: `main` is protected against direct pushes (a push of this log entry to
+`main` was declined by repository rules), so this record lives on the session
+branch and reaches `main` only through a reviewed pull request.
+
+### Post-merge `main` verification (run c0f9376c)
+
+| workflow | result |
+|---|---|
+| CI | success 47508548373 |
+| Cross-Platform CI | success 47508548310 |
+| Supply Chain | success 47508548292 |
+| npm Pack Smoke | success 47508548271 |
+| Clean-Machine Journey | success 47508548280 |
+| Channel Install Tests | success 47508548272 |
+| Desktop App (Tauri packaging) | success 47508548319 (all jobs, 0 non-success) |
+| Workflow Audit (non-gating) | success 47508548244 |
+| Nightly Golden Path | success 47511606565 |
+| Real-Device Matrix (non-gating) | **failure 47512124099 — pre-existing, not from this merge** |
+
+The three failures this mission existed to fix are now green on `main`: Truth
+gate, Vulnerability scan (osv-scanner + bun audit), and the windows-arm64 bundle
++ journey legs.
+
+**Real-Device Matrix** is explicitly `(non-gating)` in its workflow name, is not
+in required checks, and failed identically at the same step ("Run the real-device
+probe (installed + upgraded)") on the previous main commit `8d090a28` in runs
+47506634402 and 47503248863 — before this merge, on all three OS legs. It is a
+separate pre-existing defect worth its own investigation: the probe silently
+installs the bundles (including `sudo dpkg -i` and a silent Windows MSI install),
+which hosted runners may refuse. Not fixed here because it is outside this
+mission's scope and unrelated to the merged changes.
