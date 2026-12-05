@@ -35,12 +35,7 @@
     "js-yaml": "4.3.2",
     "browserslist": "4.28.9",
     "nanoid": "3.3.18",
-    "minimatch@3.1.5": {
-      "brace-expansion": "1.1.21"
-    },
-    "minimatch@10.2.5": {
-      "brace-expansion": "5.0.12"
-    },
-    "picomatch": "$picomatch"
+    "picomatch": "$picomatch",
+    "minimatch": "11.0.10"
   }
 }
