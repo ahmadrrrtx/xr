@@ -18,8 +18,17 @@ describe("Phase 3 · T5 — dashboard first render", () => {
     mkdirSync(home, { recursive: true });
     process.env.XR_HOME = home;
 
-    const port = 40000 + Math.floor(Math.random() * 10000);
-    const handle = await serve({ port });
+    // Ephemeral port, not a random one in 40000..49999. The random draw can
+    // collide with a socket another file in this suite is still holding, which
+    // is exactly what failed the Windows parity lane on PR #232:
+    //   error: Failed to start server. Is port 49787 in use?
+    //   at serve (src/daemon/server.ts:796) <- test/perf/render-perf.test.ts:22
+    // `serve` reports the ACTUAL bound port (server.ts's `boundPort`, added for
+    // this same class of flake), and the rest of the repo already hands it 0 —
+    // test/daemon/desktop-mobile-listener.test.ts and ten others do this.
+    const handle = await serve({ port: 0 });
+    const port = handle.port;
+    expect(port).toBeGreaterThan(0);
     try {
       // XR-LAUNCH-027 — a single-use bootstrap link (minted with the bearer
       // token, as the VS Code extension does) 302s to a code-free URL and sets
