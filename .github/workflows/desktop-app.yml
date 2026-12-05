@@ -239,11 +239,52 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup Bun
+        # setup-bun resolves an x64 build on windows-11-arm and, on that runner,
+        # does not leave bun.exe on PATH — the bundle job then died at its first
+        # `bun` call with "Unable to locate executable file:
+        # <profile>\.bun\bin\bun.exe". The native arm64 runtime is
+        # installed checksum-verified below instead, exactly as journey.yml and
+        # windows-arm64.yml already do.
+        if: matrix.runsOn != 'windows-11-arm'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: .bun-version
           # desktop/bun.lock is lockfileVersion 2 (written by bun 1.4.x) —
           # older bun fails with "Unknown lockfile version" on --frozen-lockfile.
+      # setup-bun installs the x64 build on Windows ARM (emulated) and does not
+      # put it on PATH there; the native arm64 runtime is what this leg must
+      # prove, so install it checksum-verified from the pinned .bun-version.
+      - name: Install native bun-windows-aarch64 (windows-11-arm)
+        if: matrix.runsOn == 'windows-11-arm'
+        shell: bash
+        run: |
+          set -euo pipefail
+          ver="$(tr -d ' \r\n' < .bun-version)"
+          base="https://github.com/oven-sh/bun/releases/download/bun-v${ver}"
+          mkdir -p "$RUNNER_TEMP/bun" && cd "$RUNNER_TEMP/bun"
+          curl -fsSL -o bun.zip "$base/bun-windows-aarch64.zip"
+          curl -fsSL -o SHASUMS256.txt "$base/SHASUMS256.txt"
+          want="$(grep ' bun-windows-aarch64.zip$' SHASUMS256.txt | cut -d' ' -f1)"
+          got="$(sha256sum bun.zip | cut -d' ' -f1)"
+          [ -n "$want" ] && [ "$want" = "$got" ] || { echo "::error::bun-windows-aarch64.zip checksum mismatch"; exit 1; }
+          unzip -q bun.zip
+          echo "$RUNNER_TEMP/bun/bun-windows-aarch64" >> "$GITHUB_PATH"
+      - name: Diagnose Bun resolution (windows-11-arm)
+        # Names the resolved binary and its architecture before anything depends
+        # on it, so a future runner-image change to the install location is
+        # visible in the log instead of surfacing as a bare "unable to locate
+        # executable file" from an unrelated step.
+        if: matrix.runsOn == 'windows-11-arm'
+        shell: pwsh
+        run: |
+          $cmd = Get-Command bun -ErrorAction SilentlyContinue
+          if (-not $cmd) {
+            Write-Error "bun is not resolvable on PATH; native arm64 install did not take effect"
+            exit 1
+          }
+          Write-Host "bun resolves to: $($cmd.Source)"
+          & $cmd.Source --version
+          & $cmd.Source -e 'console.log(`runtime ${process.platform}/${process.arch}`); if (process.arch -ne "arm64") { console.error("expected native arm64 runtime"); process.exit(1) }'
       - name: Install Linux system dependencies (WebKit2GTK 4.1 + tray)
         if: matrix.runsOn == 'ubuntu-22.04'
         run: |
@@ -626,9 +667,42 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup Bun
+        # See the bundle job: setup-bun resolves an x64 build on windows-11-arm
+        # and does not leave bun.exe on PATH, which is what failed this leg with
+        # "Unable to locate executable file:
+        # <profile>\.bun\bin\bun.exe". The native arm64 runtime is
+        # installed checksum-verified below instead.
+        if: matrix.runsOn != 'windows-11-arm'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: .bun-version
+      - name: Install native bun-windows-aarch64 (windows-11-arm)
+        if: matrix.runsOn == 'windows-11-arm'
+        shell: bash
+        run: |
+          set -euo pipefail
+          ver="$(tr -d ' \r\n' < .bun-version)"
+          base="https://github.com/oven-sh/bun/releases/download/bun-v${ver}"
+          mkdir -p "$RUNNER_TEMP/bun" && cd "$RUNNER_TEMP/bun"
+          curl -fsSL -o bun.zip "$base/bun-windows-aarch64.zip"
+          curl -fsSL -o SHASUMS256.txt "$base/SHASUMS256.txt"
+          want="$(grep ' bun-windows-aarch64.zip$' SHASUMS256.txt | cut -d' ' -f1)"
+          got="$(sha256sum bun.zip | cut -d' ' -f1)"
+          [ -n "$want" ] && [ "$want" = "$got" ] || { echo "::error::bun-windows-aarch64.zip checksum mismatch"; exit 1; }
+          unzip -q bun.zip
+          echo "$RUNNER_TEMP/bun/bun-windows-aarch64" >> "$GITHUB_PATH"
+      - name: Diagnose Bun resolution (windows-11-arm)
+        if: matrix.runsOn == 'windows-11-arm'
+        shell: pwsh
+        run: |
+          $cmd = Get-Command bun -ErrorAction SilentlyContinue
+          if (-not $cmd) {
+            Write-Error "bun is not resolvable on PATH; native arm64 install did not take effect"
+            exit 1
+          }
+          Write-Host "bun resolves to: $($cmd.Source)"
+          & $cmd.Source --version
+          & $cmd.Source -e 'console.log(`runtime ${process.platform}/${process.arch}`); if (process.arch -ne "arm64") { console.error("expected native arm64 runtime"); process.exit(1) }'
       - name: Download the bundle built by the bundle job
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
