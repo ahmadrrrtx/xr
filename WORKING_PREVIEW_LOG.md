@@ -616,3 +616,49 @@ An earlier draft of this suite used the wrong seam (`VoiceDownloads.start`, whic
 is the *bundle* downloader, not `VoiceDownloader.download(entry, onProgress,
 fetchFn)`); it failed 4/6 and was rewritten against the real API rather than
 adjusted until green.
+
+## Final state — head `54886d53`, run 47500817818 / 47500817804 / 47500817770 / 47500817849 / 47500817806 / 47500817787 / 47500817808
+
+```text
+83 pass — 1 skipping (Real channel installs of the public version, skipped on PRs by design)
+0 fail
+```
+
+Required aggregates, all green:
+
+| aggregate | job |
+|---|---|
+| Quality Gate | 145615488436 |
+| Cross-Platform gate | 145617193326 |
+| Supply Chain gate | 145614638842 |
+| npm Pack Smoke gate | 145614955513 |
+| Desktop gate (bundles + latest.json + journey) | 145621718215 |
+| Clean-Machine Journey gate | 145614973084 |
+| Channel Install Tests (`channel-install.yml` run 47500817808) | success |
+
+The three originally-reported failures, on this head:
+
+```text
+Truth gate (release:check + claim-lint)                 pass  1m42s   job 145614198586
+Vulnerability scan (osv-scanner + bun audit)            pass  28s     job 145614198294
+Desktop journey — windows-arm64 on windows-11-arm       pass  1m40s   job 145620380937
+Windows (arm64) — tauri bundle                          pass  17m13s   job 145615655681
+```
+
+The macOS legs that had been starved on PR #231 (`darwin-arm64` on macos-15 and
+macos-26, and macOS-homebrew in Channel Install) ran and passed in these runs;
+no rerun was needed and no leg was dropped.
+
+Two later reds were mine and are fixed and re-verified: the Windows parity
+random-port collision (`f900b043`) and the legacy-launcher fixture that assumed
+a POSIX stand-in runtime on Windows (`54886d53`).
+
+Local battery on the same tree: all 19 gate scripts green, `bun audit` clean on
+six lock graphs, `npm audit` clean on four package-lock graphs (one pre-existing
+dated exception in the extension), `bun test` green across supply-chain (81),
+desktop (728), architecture (74), release (335), journey (27), cli (267) and
+voice (125). `bun run typecheck` clean.
+
+Sandbox-only limits, each CI-verified instead: osv-scanner and actionlint
+binaries unreachable; `unshare`/`bwrap` absent (isolation stage BLOCKED, not
+failing); website `next build` cannot reach Google Fonts.
