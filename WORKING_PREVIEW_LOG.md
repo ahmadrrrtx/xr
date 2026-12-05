@@ -487,3 +487,70 @@ one blocked stage, not a test failure.
 Sandbox limits that are not code problems: website `next build` cannot reach
 Google Fonts (typecheck is clean); osv-scanner and actionlint binaries are
 unreachable. All three are CI-verified instead.
+
+## T5 — CI runs (PR #232, from this session branch)
+
+Branch push alone starts nothing: `ci.yml`, `supply-chain.yml` and
+`desktop-app.yml` all trigger on `push: [main]` and `pull_request: [main]`, so a
+pull request is what makes CI evaluate the work. PR #232 was opened for that
+reason; PR #231 itself is not buildable from this session (fixed branch, and its
+head `19643941` predates every fix here).
+
+Because the session branch is fixed, this session could not push to
+`arena/dc530879-xr`. PR #231's eleven commits were merged in as `6c5ce6cd`, so
+its history and authorship are intact and the diff against its tip is only the
+fixes below.
+
+### Three fix rounds
+
+| head | run | result | what it proved / found |
+|---|---|---|---|
+| `69ffc337` | 47490399935 | cancelled by the next push | run 1: `Setup Bun` **skipped** on windows-11-arm and `Install native bun-windows-aarch64` **succeeded**; the new pwsh diagnostic then failed, taking the leg down at its own step |
+| `dfca3005` | 47490974094 | **Desktop App fully green** | diagnostic rewritten to bash (matching windows-arm64.yml); **`Windows (arm64) — tauri bundle` success** and **`Desktop journey — windows-arm64 on windows-11-arm` success**, plus all 5 other bundle legs, all 7 other journeys, latest.json, native validation and Desktop gate |
+| `f900b043` | 47495244905 | 66 pass / 3 fail | `Truth gate`, `Quality gate`, `Cross-Platform gate`, `Supply Chain gate`, `npm Pack Smoke gate`, `Clean-Machine Journey gate` and Channel Install all pass; one flaked job cascaded |
+
+### Run 2 (`dfca3005`) — the T3 fix, proven
+
+Every desktop job green, including both windows-arm64 legs that the mission
+reported as broken:
+
+```text
+145592863920  Desktop journey — windows-arm64 on windows-11-arm   => success
+145585037315  Windows (arm64) — tauri bundle                      => success
+145592863902  Desktop journey — darwin-arm64 on macos-26          => success
+145592863949  Desktop journey — darwin-arm64 on macos-15          => success
+145592863951  Desktop journey — darwin-x64 on macos-15-intel      => success
+145592863953  Desktop journey — linux-x64 on ubuntu-22.04         => success
+145592863964  Desktop journey — linux-x64 on ubuntu-24.04         => success
+145592863946  Desktop journey — windows-x64 on windows-latest     => success
+145585037262  Linux — tauri bundle / 145585037295 Windows / 145585037316 macOS (arm64) / 145585037286 macOS (x64) => success
+145593923125  Desktop gate (bundles + latest.json + journey)      => success
+```
+
+The macOS legs that had been starved on PR #231 also ran and passed in this
+run; no macOS leg needed the one permitted rerun.
+
+### Run 3 (`f900b043`) — 66 pass, 3 fail, one root cause
+
+```text
+Rust shell — cargo test on Windows (W-1/W-2 runtime proof)  fail  2m54s
+  -> Desktop native validation  fail (aggregate over needs)
+  -> Desktop gate               fail (aggregate over needs)
+```
+
+`cargo test` on Windows failed in this run only. The same job passed on the
+previous commit of this branch (`145583893732`, run 47490974094) and on PR
+#231's head (`19643941`) — first occurrence, so this is the one permitted
+infra-flake rerun, not a code change.
+
+That rerun was not available to this session: `gh run rerun --failed` returns
+`cannot be rerun; its workflow file may be broken`, the per-job rerun API returns
+403 `Resource not accessible by integration`, and `gh workflow run` returns 403
+on the dispatch endpoint. **Owner action:** re-run the failed jobs of run
+47495244905, or push any commit.
+
+Also note the Windows parity failure in run 2's predecessor (`69ffc337`) was a
+real, reproducible defect and is fixed in `f900b043`:
+`test/perf/render-perf.test.ts` drew a random port from 40000..49999 and hit
+`Failed to start server. Is port 49787 in use?`; it now binds `port: 0` and uses
+`serve`'s reported `boundPort`, like ten other tests in the repo already do.
