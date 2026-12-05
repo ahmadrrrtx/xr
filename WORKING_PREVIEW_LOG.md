@@ -940,3 +940,32 @@ $ bun run changelog:check
 
 All **389** hashes cited in the new section resolve to real commits on this tree
 (checked by `git cat-file -e <hash>^{commit}` for every one, zero unresolved).
+
+## T4 (continued) — CI on the PR head
+
+PR **[#233](https://github.com/ahmadrrrtx/xr/pull/233)**, head `9d11301b`, base `main`. All six
+required aggregates green, no rerun needed and nothing flaked:
+
+| Aggregate | Result | Run |
+|---|---|---|
+| Quality Gate | ✓ (`Truth gate (release:check + claim-lint)`, `Performance`, `Profile gate`, `Mutation gate (T8)`, `Architecture (boundaries + size gate)`) | [47526783230](https://github.com/ahmadrrrtx/xr/actions/runs/47526783230) |
+| Cross-Platform gate | ✓ | [47526783219](https://github.com/ahmadrrrtx/xr/actions/runs/47526783219) |
+| Supply Chain gate | ✓ | [47526783201](https://github.com/ahmadrrrtx/xr/actions/runs/47526783201) |
+| npm Pack Smoke gate | ✓ | [47526783244](https://github.com/ahmadrrrtx/xr/actions/runs/47526783244) |
+| Clean-Machine Journey gate | ✓ | [47526783193](https://github.com/ahmadrrrtx/xr/actions/runs/47526783193) |
+| Desktop gate | ✓ | [47526783281](https://github.com/ahmadrrrtx/xr/actions/runs/47526783281) |
+
+Channel Install Tests [47526783233](https://github.com/ahmadrrrtx/xr/actions/runs/47526783233) is
+green, with **"Real channel installs of the public version" skipped by design on a PR** (it only
+runs on `main`/tags). Its other jobs passed: `.deb` build + real `dpkg` install + smoke + remove,
+the `windows-arm64` canonical cross-compile fan-in, and the Winget/Scoop and Homebrew stamped-channel
+checks.
+
+**No macOS starvation this run**: all four Darwin legs ran on real runners and passed —
+`darwin-arm64` on `macos-15` and `macos-26`, `darwin-x64` on `macos-15-intel` — plus
+`Desktop journey — windows-arm64 on windows-11-arm`, which is the NEW-26 fix proving itself on CI.
+
+`gh pr view 233`: `OPEN`, `MERGEABLE`, merge state `CLEAN`.
+
+PR: https://github.com/ahmadrrrtx/xr/pull/233 — awaiting owner merge. Per the mission brief this
+lane stops here.
