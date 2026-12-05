@@ -21,9 +21,9 @@ export const site = {
   github: "https://github.com/ahmadrrrtx/xr",
   npm: "https://www.npmjs.com/package/@rrrtx/xr",
   installCmd: "npm i -g @rrrtx/xr && xr",
-  version: "1.2.0-preview.6",
-  codename: "Preview 6",
-  displayVersion: "1.2.0-preview.6 (Preview 6)",
+  version: "1.2.0-preview.7",
+  codename: "Preview 7",
+  displayVersion: "1.2.0-preview.7 (Preview 7)",
   /** Version every install channel serves (release.manifest.json channels.publicVersion). */
   publicVersion: "1.0.0",
   /** Release label (release.manifest.json identity.stability; decision D2). */
