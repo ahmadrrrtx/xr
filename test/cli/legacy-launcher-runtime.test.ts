@@ -102,8 +102,15 @@ function installFakeRuntime(dir: string, name: string, body: string, pkgVersion 
   writeFileSync(join(pkg, "bin", "bun"), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
 }
 
+// Windows is skipped for the same reason test/cli/npm-runtime-launcher.test.ts
+// skips it: the stand-in runtime is a /bin/sh script, while the real
+// @oven/bun-windows-<arch> package ships bun.exe. The behaviour under test
+// (resolver-before-PATH) is platform-independent, and bin/xr.cjs shares the
+// resolver with bin/xr, which is covered on Windows by the launcher suite.
+const unsupported = process.platform === "win32" || !selectedPackage();
+
 describe("bin/xr.cjs (legacy launcher)", () => {
-  test.skipIf(!selectedPackage())(
+  test.skipIf(unsupported)(
     "runs through the pinned bundled runtime when Bun is absent from PATH",
     () => {
       const name = selectedPackage()!;
@@ -121,7 +128,7 @@ describe("bin/xr.cjs (legacy launcher)", () => {
     },
   );
 
-  test.skipIf(!selectedPackage())(
+  test.skipIf(unsupported)(
     "still reports a clear, actionable error when there is no runtime at all",
     () => {
       const f = fixture();
@@ -135,7 +142,7 @@ describe("bin/xr.cjs (legacy launcher)", () => {
     },
   );
 
-  test.skipIf(!selectedPackage())(
+  test.skipIf(unsupported)(
     "refuses a version-mismatched runtime instead of silently using it",
     () => {
       const name = selectedPackage()!;
@@ -148,7 +155,7 @@ describe("bin/xr.cjs (legacy launcher)", () => {
     },
   );
 
-  test.skipIf(!selectedPackage())(
+  test.skipIf(unsupported)(
     "the linked launcher (bin/xr) and the legacy one agree on the bundled runtime",
     () => {
       // Guards against the two files drifting apart again — the original defect
