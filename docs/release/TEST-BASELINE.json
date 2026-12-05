@@ -1,10 +1,10 @@
 {
-  "pass": 4972,
-  "skip": 29,
+  "pass": 5934,
+  "skip": 70,
   "fail": 0,
-  "files": 450,
+  "files": 592,
   "bunVersion": "1.4.2",
   "lane": "linux",
-  "commit": "a2b6a735",
-  "measuredAt": "2026-10-22"
+  "commit": "c0f9376c",
+  "measuredAt": "2026-12-05"
 }

@@ -12,12 +12,12 @@
 
 export const PKG = {
   name: "@rrrtx/xr",
-  version: "1.2.0-preview.6",
-  codename: "Preview 6",
+  version: "1.2.0-preview.7",
+  codename: "Preview 7",
   repo: "https://github.com/ahmadrrrtx/xr",
   homepage: "https://xr-gules.vercel.app",
   npm: "https://www.npmjs.com/package/@rrrtx/xr",
-  description: "XR Preview 6 (1.2.0-preview.6) — a local-first, provider-neutral AI agent runtime. BYOK, budget-governed, tamper-evident audit, plugin/MCP extensibility.",
+  description: "XR Preview 7 (1.2.0-preview.7) — a local-first, provider-neutral AI agent runtime. BYOK, budget-governed, tamper-evident audit, plugin/MCP extensibility.",
   author: "Muhammad Ahmad (@ahmadrrrtx)",
   license: "MIT",
 } as const;

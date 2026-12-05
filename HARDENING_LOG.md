@@ -298,10 +298,14 @@ made along the way and no assertion, threshold, timeout or retry was changed.
 | perplexity | `perplexity/glm-5.3-flash` (Sonar models retired; Orchestrator API) | 0.15 / 0.50 | docs.perplexity.ai/docs/orchestrator/models |
 | bedrock | `claude-3-sonnet` | **unpriced** — see NEW-2 | — |
 
-- **NEW-2 (open):** the Bedrock default maps to a retired `anthropic.claude-3-sonnet-20240229-v1:0`. The current
-  `anthropic.claude-sonnet-5-5` is invocable only through `us.`/`eu.`/`global.` inference profiles, which
-  `src/providers/native/bedrock.ts` cannot address. Changing the default needs adapter work and AWS-credentialed
-  verification, so it is not changed blind; the preset stays unpriced (stops as `unpriced`) and is in known-limitations.
+- **NEW-2 (CLOSED 2026-12-05 in Preview 7):** the Bedrock default no longer maps to a retired id. It is now
+  `nova-micro` (adapter id `us.amazon.nova-micro-v1:0`), priced from the official AWS page, with a real
+  InvokeModel adapter behind it (`src/providers/native/bedrock.ts`, `messages-v1` payloads, Nova tool-use and
+  token-usage parsing, `end_turn`-only completion). Evidence: `test/providers/bedrock-nova.test.ts` (3 tests,
+  passing on `c0f9376`) plus the `bedrock` row in the pricing table above. The original blocker is unchanged for
+  the *Claude* models specifically: `anthropic.claude-sonnet-5-5` remains reachable only through
+  `us.`/`eu.`/`global.` inference profiles, which the adapter does not address, so those ids stay off the
+  preset's default. That narrower gap is not a NEW-2 reopen — it is recorded here and in known-limitations.
 - The 11 pre-existing facts were not re-verified today, so the file-wide `verifiedAt`/`staleAt` are unchanged and only
   `version` moved to `2026-11-19.1`.
 - **R2** (a probe run against a detached worktree at the Phase 2 head vs this commit):
