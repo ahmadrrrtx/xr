@@ -662,3 +662,310 @@ voice (125). `bun run typecheck` clean.
 Sandbox-only limits, each CI-verified instead: osv-scanner and actionlint
 binaries unreachable; `unshare`/`bwrap` absent (isolation stage BLOCKED, not
 failing); website `next build` cannot reach Google Fonts.
+
+---
+
+# Preview 7 release-prep (branch `arena/551308fd-xr`, from `c0f9376`)
+
+Mission: prepare **1.2.0-preview.7 / "XR Preview 7"** for owner promotion. This lane
+prepares; the owner merges, tags and promotes. Nothing in this section merges, tags,
+dispatches a workflow, publishes to npm or touches npm settings.
+
+## T0 — Recon (no new red, nothing to fix)
+
+Verified on `main` at `c0f9376c` (merge of PR #232):
+
+| Aggregate | Result |
+|---|---|
+| Quality Gate | ✓ |
+| Cross-Platform gate | ✓ |
+| Supply Chain gate | ✓ |
+| npm Pack Smoke gate | ✓ |
+| Clean-Machine Journey gate | ✓ |
+| Desktop gate | ✓ (run 47508548319, all bundle jobs + `Desktop journey — windows-arm64 on windows-11-arm`) |
+
+`Real-Device Matrix` (47512124099) is red and **non-gating**, pre-existing.
+
+Dependency audits, run after `bun install --frozen-lockfile --ignore-scripts` in root
+(94 pkgs) and `desktop` (458 pkgs):
+
+```
+$ bash scripts/audit-deps.sh . desktop
+PASS  .        35 prod packages, 0 findings
+PASS  desktop 286 prod packages, 0 findings
+
+$ bun audit   # in . desktop cloud tools mobile website
+No vulnerabilities found   (each of the six lock graphs)
+
+$ npm audit   # mobile, website, tools
+0 vulnerabilities
+```
+
+`extensions/vscode` shows 2 high `@azure/msal-node` findings under `npm audit`; this is the
+pre-existing, dated, dev-only exception already tracked in `extensions/vscode/osv-scanner.toml`
+(expiry 2027-01-31). Unchanged by this release.
+
+**Honest gap:** the pinned `osv-scanner` v2.4.0 binary could not be obtained in this sandbox.
+`curl` against the GitHub release asset and `gh release download` both end in `EOF` on
+`release-assets.githubusercontent.com`, and the tool is not on npm or PyPI. The OSV scan is
+therefore **unrun here**, and coverage rests on `bun audit` (six lock graphs) plus `npm audit`
+(four package-lock graphs) plus the CI Supply Chain gate, which does run it.
+
+T1 (fix new reds) therefore did not apply: nothing new was red.
+
+## T2 — Launcher: already fixed at HEAD, no code change
+
+`bin/xr` resolves the pinned runtime from the package's own `node_modules`
+(`locateBundledRuntime(ROOT)`) *before* consulting `PATH`, and both lock-in tests exist:
+`test/cli/npm-runtime-launcher.test.ts` and `test/cli/legacy-launcher-runtime.test.ts`.
+The fix landed in `3046cebe`. Re-proved end to end rather than trusted:
+
+```
+$ npm pack                       # from the repo root
+$ cd /tmp/t2check && npm i <tarball>          # PATH stripped of bun
+$ ./node_modules/.bin/xr --version
+v1.2.0-preview.6 (Preview 6)                  # resolves the bundled runtime, no PATH bun
+```
+
+That output says `preview.6` because the pack was taken before restamping. No launcher code
+was touched in this lane.
+
+## T3 — Release prep
+
+### T3a Identity
+
+`release.manifest.json`: `identity.version` → `1.2.0-preview.7`, `identity.name` →
+"Preview 7", description updated. Unchanged on purpose: `stability` `public-beta`,
+`channels.publicVersion` `1.0.0`, all four `withdrawnTags`. Preview 7 is a pre-release lane
+release — it must not move npm `latest` or GitHub Latest.
+
+### T3b Stamp and regenerate
+
+```
+$ bun run release:stamp
+10 surfaces at 1.2.0-preview.7
+  package.json, src/core/version.ts, website/src/lib/site.ts, README.md,
+  desktop/src-tauri/tauri.conf.json, desktop/src-tauri/Cargo.toml,
+  desktop/package.json, desktop/src-tauri/Cargo.lock
+  install.sh, install.ps1 — already in sync
+$ bun run channel:sync
+homebrew, winget (1.0.0), scoop — versions stay 1.0.0
+$ bun run api:schema:generate
+openapi.json — 303 operations, only the info.version line changed
+$ bun run client:generate
+daemon-client.generated.ts — no drift
+$ bun run size-gate --stamp-docs
+docs already in sync with ceiling 177,000 LOC
+$ bun run release:check
+all 10 surfaces in sync at 1.2.0-preview.7
+```
+
+### T3c The Preview 7 page
+
+New `docs/release/1.2.0-preview.7/known-limitations.md`, following the Preview 6 pattern,
+stating what actually shipped:
+
+- **NEW-25** — the 2026-12-01..04 advisory wave, fixed rather than excused: 13 advisories,
+  `react-router-dom` 7.18.4 → 7.18.7 first because it is a production dependency of the
+  desktop renderer, then `cross-spawn` 7.1.2 / `ws` 8.23.1 / `terser` 5.51.4 /
+  `minimatch` 11.0.10 on the dev toolchains, explicit `overrides` for the three build-only
+  graphs whose parents pin unfixable ranges, and the four OSV ignores those fixes made
+  obsolete retired. No ignore added, none extended.
+- **NEW-26** — the `windows-11-arm` desktop legs install the native `bun-windows-aarch64`
+  release checksum-verified and prove it is genuinely arm64 before use.
+- **NEW-27** — the npm launcher resolves the bundled runtime instead of the Bun on `PATH`.
+- **NEW-23 closed** — Unix SIGTERM now shuts the desktop shell down deliberately; logging out
+  no longer reads as a crash on next launch. The page says plainly that this is Unix-only and
+  Windows logoff is unverified.
+- **NEW-2 closed** — Bedrock's default is Nova Micro at the official AWS rate, so the preset
+  works without an operator-declared rate; Hugging Face is the one preset that still needs one,
+  and the unpriced stop now names the `providerEngine.providerCapabilities…` path on both the
+  dashboard and the desktop app.
+
+The page states plainly, as Preview 6 did: installers are unsigned on Windows and ad-hoc
+sealed on macOS (owner policy), the updater is not provisioned yet, and npm publication
+happens through OIDC at owner promotion — it now also records that Preview 7's promotion is
+the **first real run** of the npm publish fix (NEW-21).
+
+### T3d Closing entries: only where a test proves the fix
+
+Two entries were eligible and both were checked by running the test before touching prose:
+
+```
+$ bun test test/providers/bedrock-nova.test.ts
+3 pass / 0 fail     # Nova InvokeModel payloads, tool-use + usage parsing, end_turn-only completion
+
+$ bun test test/desktop/new23-clean-shutdown.test.ts
+2 pass / 0 fail     # Unix handler installed; monitor requests Tauri exit before the loop runs
+```
+
+`src/providers/presets.ts:470` confirms `defaultModel: "nova-micro"` and
+`src/providers/native/bedrock.ts:63` maps it to `us.amazon.nova-micro-v1:0`.
+`HARDENING_LOG.md`'s NEW-2 entry is rewritten from "(open)" to the closure record, keeping
+the narrower still-true caveat: current Claude models remain reachable only through
+inference profiles, which the adapter does not address. That is not a NEW-2 reopen.
+
+Deliberately **left open**: register rows 31 and 32, and the 2026-12-31 glib / proc-macro
+`ignoreUntil` expiries in `desktop/src-tauri/osv-scanner.toml`. No expiry was silently
+extended and no ignore was added.
+
+### T3e Test baseline, refreshed with a real measurement
+
+This is the first preview since Preview 1 whose baseline is a genuine number rather than a
+carried-forward one. The run is the root lane, whole suite in one process, exactly what
+`docs/release/TEST-BASELINE.json` records:
+
+```
+$ bun test                      # bun 1.4.2, Linux x64
+Ran 6004 tests across 592 files. [243.95s]
+ 5934 pass
+ 70 skip
+ 0 fail
+ 40122 expect() calls
+```
+
+`docs/release/TEST-BASELINE.json` written from that output (`commit` `c0f9376c`, `measuredAt`
+2026-12-05), and the README gates table moved with it to **5,934 pass / 70 skip / 0 fail across
+592 files**, because `claim-lint` fails when the two disagree. `bun run claim-lint` is green on
+the new numbers. The 70 skips are the sandbox-boundary suites (`unshare`/`bwrap` and native
+sandbox smoke) that skip rather than pass on a host without those mechanisms — they are listed,
+never counted as passes.
+
+**One failure had to be understood before it could be dismissed.** The first full run reported
+`1 fail`: `test/environment/service.test.ts` → *"never-execute-risky refuses sensitive actions
+from voice with a spoken refusal"*, expecting `denied` and receiving `blocked`. It is worth
+recording how that was settled, because "it's flaky" would have been wrong in both directions.
+
+- Fails alone (`bun test test/environment/service.test.ts` → 22 pass / 0 fail, so: passes alone).
+- Fails when the whole `test/environment/` directory runs in one process; every other file in
+  that directory passes on its own.
+- Bisected to a pair: `service.test.ts` + `capabilities.test.ts` in one process fails,
+  regardless of file order. Nothing else in the directory reproduces it.
+- Root cause: `src/control/adapter.ts` holds a process-global capability cache
+  (`capsCache`, `CAPS_TTL_MS = 30_000`). `service.ts`'s `capabilityBlock()` → `desktopProvider.
+  applicationSupportFor()` reads the **sync** `detectCapabilities()`, whose Linux branch is
+  deliberately optimistic (`launcher: true`) until an async probe runs. `capabilities.test.ts`
+  runs `probePlaywright()`/`detectEnvironmentCapabilities()`, i.e. the async probe, which pins the
+  cache to the honest value. In this sandbox that honest value is `launcher: false` — there is no
+  `xdg-open` or `gtk-launch` here — so the capability gate legitimately answers `blocked` before
+  the voice gate is ever consulted.
+- Proof that the code is right and only the host is wrong: with a stub `xdg-open` on `PATH`,
+  the entire directory is `146 pass / 0 fail`. GitHub's Linux runners ship `xdg-open`, which is
+  why CI never sees this.
+- Also confirmed **not mine**: `git diff origin/main -- test/environment/ src/platform/environment/
+  src/control/` is empty. This is the same behaviour HARDENING_LOG.md already logged as NEW-4 in
+  an earlier phase ("blocked vs denied when the whole test/environment directory runs in one Bun
+  process"), so it is recorded here as a **pre-existing, host-dependent, non-blocking** artifact —
+  no code was changed for it, and it is not a Preview 7 regression.
+
+The CI-shaped run below was therefore taken with a stub launcher on `PATH`, which is the honest
+equivalent of a GitHub Linux runner.
+
+## T4 — Verify
+
+```
+$ bun run ci
+… CI_EXIT=0
+ 5934 pass
+ 70 skip
+ 0 fail
+Ran 6004 tests across 592 files. [243.89s]
+```
+
+Every gate in the chain passed, in order:
+
+| Gate | Result |
+|---|---|
+| `typecheck` (`tsc --noEmit` + `desktop/tsconfig.json`) | ✓ |
+| `bun test` | 5934 / 70 / 0 |
+| `release:check` | all 10 surfaces in sync at `1.2.0-preview.7` (Preview 7) |
+| `channel:check` | 5 channel stable configs in sync at public v1.0.0; development identity `1.2.0-preview.7` |
+| `claim-lint` | ✓ no unsupported claims · 20 evidenced claims · numbers and links single-sourced |
+| `placeholder-lint` / `mock-data-lint:source` / `desktop:sink-lint` | ✓ (no raw HTML/eval sinks in the renderer) |
+| `platform:parity:check` | 591 test files · linux 591 · darwin 591 · win32 575 |
+| `changelog:check` | entry for `1.2.0-preview.7` present (389 commits since root) |
+| `baseline:inventory` / `ci-capability-gate` | ✓ |
+| `api:schema:check` / `client:check` / `api:compat` | ✓ |
+| `boundaries` | ✓ |
+| `size-gate` | tree **176,761 LOC of 177,000** (99.9%) — under the ceiling, no waiver raised |
+| `hot-path-lint` / `ownership:check` | ✓ `docs/OWNERSHIP.md` in sync · 252 areas owned |
+| `website:marketplace:check` | 67 real items (65 skills, 2 plugins) |
+
+The tree ceiling is untouched at 177,000 and no waived giant grew. All changes in this lane are
+docs plus stamp output; no production code is modified by it:
+
+```
+$ git diff --name-only origin/main
+CHANGELOG.md, HARDENING_LOG.md, README.md, WORKING_PREVIEW_LOG.md,
+desktop/package.json, desktop/src-tauri/{Cargo.lock,Cargo.toml,tauri.conf.json},
+docs/api/openapi.json, docs/release/TEST-BASELINE.json, package.json,
+packaging/{homebrew/xr.rb,scoop/xr.json,winget/.../1.0.0/*.locale.en-US.yaml},
+release.manifest.json, src/core/version.ts, website/src/lib/site.ts
++ new: docs/release/1.2.0-preview.7/known-limitations.md
+```
+
+`release.manifest.json` changed exactly three lines (version, codename, description). An earlier
+edit of mine had un-escaped unrelated `\u2014`-style sequences across the file; it was re-encoded
+to the file's original `ensure_ascii` form so the release diff stays three lines instead of forty.
+
+### One deliberate omission: no `INVENTORY.md` / `inventory.json` in the preview.7 dir
+
+`bun run baseline:inventory` writes `docs/release/<manifest version>/INVENTORY.md` and
+`inventory.json`, and because the manifest now says `1.2.0-preview.7` it emits them into the new
+directory. Both were generated and then **deliberately not committed**:
+
+- Only the early line dirs carry them (`1.0.0`, `1.1.0`, plus frozen `3.1.6`/`7.0.1`). No preview
+  dir from `1.1.1-rc.1` onward has either file, including previews 1 through 6, which is the
+  contemporary pattern this lane follows.
+- The generated pair is ~5,500 lines of source-file listings. Putting it in the release diff would
+  add that to a PR whose real content is a version stamp and a limitations page, for no reader.
+- Nothing gates on their presence: `size-gate` reports the tree at **176,761 LOC either way**
+  (the script excludes generated inventory content from the count) and `claim-lint` passes both
+  ways. CI regenerates them into its own working tree; they are not committed, so
+  `assert-clean-tree.sh` is unaffected.
+
+Recorded here rather than silently dropped: the run was executed, the output existed, and the
+decision not to track it is the same decision previews 1–6 made.
+
+### T3f Changelog
+
+Run last, after every other doc change, so the cited hashes are final:
+
+```
+$ bun run changelog:generate
+[changelog] wrote 1.2.0-preview.7 (389 commits since root) → CHANGELOG.md
+$ bun run changelog:check
+[changelog] ok — entry for 1.2.0-preview.7 present (389 commits since root)
+```
+
+All **389** hashes cited in the new section resolve to real commits on this tree
+(checked by `git cat-file -e <hash>^{commit}` for every one, zero unresolved).
+
+## T4 (continued) — CI on the PR head
+
+PR **[#233](https://github.com/ahmadrrrtx/xr/pull/233)**, head `9d11301b`, base `main`. All six
+required aggregates green, no rerun needed and nothing flaked:
+
+| Aggregate | Result | Run |
+|---|---|---|
+| Quality Gate | ✓ (`Truth gate (release:check + claim-lint)`, `Performance`, `Profile gate`, `Mutation gate (T8)`, `Architecture (boundaries + size gate)`) | [47526783230](https://github.com/ahmadrrrtx/xr/actions/runs/47526783230) |
+| Cross-Platform gate | ✓ | [47526783219](https://github.com/ahmadrrrtx/xr/actions/runs/47526783219) |
+| Supply Chain gate | ✓ | [47526783201](https://github.com/ahmadrrrtx/xr/actions/runs/47526783201) |
+| npm Pack Smoke gate | ✓ | [47526783244](https://github.com/ahmadrrrtx/xr/actions/runs/47526783244) |
+| Clean-Machine Journey gate | ✓ | [47526783193](https://github.com/ahmadrrrtx/xr/actions/runs/47526783193) |
+| Desktop gate | ✓ | [47526783281](https://github.com/ahmadrrrtx/xr/actions/runs/47526783281) |
+
+Channel Install Tests [47526783233](https://github.com/ahmadrrrtx/xr/actions/runs/47526783233) is
+green, with **"Real channel installs of the public version" skipped by design on a PR** (it only
+runs on `main`/tags). Its other jobs passed: `.deb` build + real `dpkg` install + smoke + remove,
+the `windows-arm64` canonical cross-compile fan-in, and the Winget/Scoop and Homebrew stamped-channel
+checks.
+
+**No macOS starvation this run**: all four Darwin legs ran on real runners and passed —
+`darwin-arm64` on `macos-15` and `macos-26`, `darwin-x64` on `macos-15-intel` — plus
+`Desktop journey — windows-arm64 on windows-11-arm`, which is the NEW-26 fix proving itself on CI.
+
+`gh pr view 233`: `OPEN`, `MERGEABLE`, merge state `CLEAN`.
+
+PR: https://github.com/ahmadrrrtx/xr/pull/233 — awaiting owner merge. Per the mission brief this
+lane stops here.
